@@ -1,0 +1,37 @@
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAdmin() {
+      return request.auth != null && request.auth.token.email == "SEU_EMAIL_ADMIN@exemplo.com";
+    }
+    function isOwner(uid: string) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Estado do cadeado - apenas admin escreve, todos leem
+    match /meta/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Perguntas (campos públicos, SEM a resposta correta)
+    match /questions/{questionId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Respostas corretas - somente o administrador lê/escreve (nunca exposta ao cliente)
+    match /answers/{answerId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Progresso do visitante (autenticacao anonima)
+    match /users/{uid}/progress/{docId} {
+      allow read, write: if isOwner(uid);
+      allow read: if isAdmin();
+    }
+    match /users/{uid}/progress/{docId=**} {
+      allow read, write: if isOwner(uid);
+      allow read: if isAdmin();
+    }
+  }
+}
